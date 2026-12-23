@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 
 public class LootManager {
@@ -28,9 +29,9 @@ public class LootManager {
     private final LootConfig config;
     private final ObjectMapper objectMapper;
 
-    private final Map<String, LootTable> lootTables = new ConcurrentHashMap<>();
+    private volatile Map<String, LootTable> lootTables = Map.of();
     private BukkitTask refreshTask;
-    private long lastModified = 0;
+    private volatile long lastModified = 0;
 
     public LootManager(MDLootCatwalk plugin, LootConfig config) {
         this.plugin = plugin;
@@ -75,12 +76,16 @@ public class LootManager {
         }
     }
 
-    public boolean reloadLootTables() {
-        return loadLootTables();
+    /** Reads the file off the main thread and reports back on it. */
+    public void reloadLootTables(Consumer<Boolean> onDone) {
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            boolean success = loadLootTables();
+            Bukkit.getScheduler().runTask(plugin, () -> onDone.accept(success));
+        });
     }
 
     @SuppressWarnings("unchecked")
-    private boolean loadLootTables() {
+    private synchronized boolean loadLootTables() {
         Path filePath = Paths.get(config.getLootTablesFile());
 
         if (!Files.exists(filePath)) {
@@ -104,7 +109,7 @@ public class LootManager {
             }
 
             Map<String, Object> tables = (Map<String, Object>) data.get("Tables");
-            lootTables.clear();
+            Map<String, LootTable> loaded = new ConcurrentHashMap<>();
 
             for (Map.Entry<String, Object> entry : tables.entrySet()) {
                 String tableName = entry.getKey();
@@ -113,13 +118,14 @@ public class LootManager {
                 try {
                     MDLootCatwalk.log("Parsing loot table: " + tableName);
                     LootTable lootTable = parseLootTable(tableName, tableData);
-                    lootTables.put(tableName, lootTable);
+                    loaded.put(tableName, lootTable);
                     MDLootCatwalk.log("Successfully parsed table: " + tableName + " with " + lootTable.getItems().size() + " items");
                 } catch (Exception e) {
                     plugin.getLogger().log(Level.WARNING, "Failed to parse loot table: " + tableName, e);
                 }
             }
 
+            lootTables = loaded;
             MDLootCatwalk.log("Loaded " + lootTables.size() + " loot tables");
             return true;
 

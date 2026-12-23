@@ -35,12 +35,13 @@ public class MDLootCommand implements CommandExecutor, TabCompleter {
         switch (args[0].toLowerCase()) {
             case "reload":
                 sender.sendMessage(Component.text("Reloading loot tables...").color(NamedTextColor.YELLOW));
-                boolean success = lootManager.reloadLootTables();
-                if (success) {
-                    sender.sendMessage(Component.text("Loot tables reloaded successfully!").color(NamedTextColor.GREEN));
-                } else {
-                    sender.sendMessage(Component.text("Failed to reload loot tables. Check console for errors.").color(NamedTextColor.RED));
-                }
+                lootManager.reloadLootTables(success -> {
+                    if (success) {
+                        sender.sendMessage(Component.text("Loot tables reloaded successfully!").color(NamedTextColor.GREEN));
+                    } else {
+                        sender.sendMessage(Component.text("Failed to reload loot tables. Check console for errors.").color(NamedTextColor.RED));
+                    }
+                });
                 break;
             default:
                 sender.sendMessage(Component.text("Unknown subcommand. Use: /mdloot reload").color(NamedTextColor.RED));
