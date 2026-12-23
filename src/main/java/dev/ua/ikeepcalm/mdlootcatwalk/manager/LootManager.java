@@ -129,7 +129,7 @@ public class LootManager {
             MDLootCatwalk.log("Loaded " + lootTables.size() + " loot tables");
             return true;
 
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             plugin.getLogger().log(Level.SEVERE, "Failed to load loot tables", e);
             return false;
         }
